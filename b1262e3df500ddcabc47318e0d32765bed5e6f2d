@@ -1,0 +1,34 @@
+{
+ "schema": 2,
+ "student": "NE6141068",
+ "email": "edward062254@gmail.com",
+ "head": "b1262e3df500ddcabc47318e0d32765bed5e6f2d",
+ "base": "a87dda22f921bbdb4343a90c03c4b8ace9e7613b",
+ "upstream": "2fa9cfd9968dbf0dc6e327660d382062180373a6",
+ "files": [
+  "2-rv32im/src/main/scala/mycpu/rv32im/Decode.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Execute.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Multiplier.scala"
+ ],
+ "change_sha256": "c2e31a64786de8d9984c4137ebd8d1b9e2e1868a181811b4e33c12eefb09b597",
+ "questions": [
+  {
+   "file": "2-rv32im/src/main/scala/mycpu/rv32im/Decode.scala",
+   "line": 176,
+   "exercise": "2.1",
+   "quote": "      Kind.Store  -> alu.copy(store = true),",
+   "prompt": "Why is it written this way and not in a similar way (another operator, width, condition or order)? What would go wrong with the other one?",
+   "answer": "`alu` is the base row that does not write `rd`; `writes(src)` is the row that does,\nwith the value taken from `src`. A store only writes memory: the ALU computes the\naddress rs1 + imm, and `.copy(store = true)` keeps every other field of `alu`\n(no register write) and only turns on the memory write.\n\nA store has no `rd`: in the S format, inst[11:7] holds imm[4:0]. If the row were\n`writes(ResultSource.Alu).copy(store = true)` (like the load row), the core would\nalso write back a register, using the low 5 bits of the offset as `rd`. For\nexample `sw a0, 8(sp)` would store a0 correctly but also overwrite x8 (s0) with\nsp + 8, and in the pipeline that bogus result could even be forwarded to younger\ninstructions. Using another flag (e.g. `alu.copy(load = true)`) would read memory\ninstead of writing it, and plain `alu` would make the store a no-op.\n\nThe order of the rows does not matter: each Kind maps to its own row; what matters\nis that the kinds that do not write a register (store, branch, ecall, ebreak,\nfence) start from `alu`, and only the ones that do (alu, load, jal, jalr) start\nfrom `writes`."
+  },
+  {
+   "file": "2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala",
+   "line": 203,
+   "exercise": "2.4",
+   "quote": "  val signed_result = Mux(negate_result, 0.U - unsigned_result, unsigned_result)",
+   "prompt": "Give one input for which this line matters and the value it produces then. Which test or program of the task fails if the line is wrong, and how?",
+   "answer": "Input: div with rs1 = -20 (0xffffffec), rs2 = 6. The setup cycle takes the\nmagnitudes 20 and 6 and sets negate_result because the signs differ; the\niterations give the unsigned quotient 3, and this line turns it into\n0.U - 3 = 0xfffffffd = -3, the correct result. (Same for rem -20, 6: the\nunsigned remainder 2 becomes -2, as the remainder takes the dividend's sign.)\n\nIf the line is wrong (e.g. the \"no-sign-fix\" mutant, which returns the unsigned\nresult), the core writes 3 instead of -3. The riscv-test rv32um/div fails at\nTEST_RR_OP(3, div, -3, -20, 6): bne jumps to fail and the program ends with\necall and a0 = (3 << 1) + 1 = 7; rv32um/rem fails the same way on its negative\ncases. Division by zero and overflow are not affected: they come from\nspecial_result in the Setup cycle."
+  }
+ ],
+ "answered_at": "2026-12-22T17:13:14+0800"
+}
