@@ -1,0 +1,33 @@
+{
+ "schema": 2,
+ "student": "NE6141068",
+ "email": "edward062254@gmail.com",
+ "head": "a5178d4ba761813e0ec03fcabd93a78816bd208e",
+ "base": "b1262e3df500ddcabc47318e0d32765bed5e6f2d",
+ "upstream": "2fa9cfd9968dbf0dc6e327660d382062180373a6",
+ "files": [
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/CPU.scala",
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/Clint.scala",
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala"
+ ],
+ "change_sha256": "79b59f2dc24d967c630ee50d1249ebe7fc806e5eda0b9e7ffec0c236fd6bac83",
+ "questions": [
+  {
+   "file": "3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala",
+   "line": 361,
+   "exercise": "3.3",
+   "quote": "  val mei_pending = mip(Mei) && mie(Mei)",
+   "prompt": "Give one input for which this line matters and the value it produces then. Which test or program of the task fails if the line is wrong, and how?",
+   "answer": "Input: the MEIP line is high and the CLINT's mtip is high in the same\ncycle, with mie = 0x880 (MEIE and MTIE set) and mstatus.MIE = 1.\nThen mip(11) = 1 and mie(11) = 1, so mei_pending = 1. The PriorityMux\npicks it over the timer: irq_cause = 11, irq.valid = 1, and the\ninterrupt's record shows mcause = 0x8000000B.\n\nIf the line is wrong, for example without \"&& mie(Mei)\", an external\ninterrupt that software has disabled (MEIE = 0) would still be taken\nor would still wake a WFI. If it gives 0 or reads the wrong bit, the\ninput above takes the timer interrupt instead (mcause = 0x80000007).\nInterruptSpec, which checks the CSR file's irq outputs, would see the\nwrong cause or valid. IssEquivalenceSpec, which compares the core's\nretire records with the ISS, would fail at the interrupt's record:\nits cause differs from the model's, or the core has a trap the model\ndoes not have."
+  },
+  {
+   "file": "3-csr-trap/src/main/scala/mycpu/csrtrap/CPU.scala",
+   "line": 199,
+   "exercise": "3.10",
+   "quote": "  when(fetched && sys.wfi && !wfi_waiting) {",
+   "prompt": "What does this line decide, and in which clock cycle does its value matter? Name a signal that reads it.",
+   "answer": "It decides when wfi_mip takes the current mip: only in the first cycle\nin which the WFI is at the pc (fetched, sys.wfi, and wfi_waiting still\n0). In every later cycle of the wait the condition is false and\nwfi_mip keeps that value.\n\nThe captured value matters in one later cycle: the one in which a WFI\nthat has waited is woken and retires. Then wfi_waiting is 1, and line\n261, record.mip := Mux(wfi_waiting, wfi_mip, csr.io.mip), puts wfi_mip\ninto io.retire.bits.mip, so the WFI's record shows the mip from before\nthe wait, as the WFI paragraph requires. Example: the WFI is reached\nin cycle 50 with mip = 0, waits, and the timer sets mip bit 7 in cycle\n80; the record in cycle 80 shows mip = 0, not 0x80. If the WFI does\nnot wait, wfi_waiting is 0 when it retires and the record reads\ncsr.io.mip directly, so wfi_mip is not used."
+  }
+ ],
+ "answered_at": "2026-12-24T14:32:20+0800"
+}
