@@ -1,0 +1,32 @@
+{
+ "schema": 2,
+ "student": "NE6141068",
+ "email": "edward062254@gmail.com",
+ "head": "2d75a7ce86670564bc55d7348843bf9e58e3e8bc",
+ "base": "4034cba41b4c6655dd8718507900200dc5f5d6a6",
+ "upstream": "2fa9cfd9968dbf0dc6e327660d382062180373a6",
+ "files": [
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/CPU.scala"
+ ],
+ "change_sha256": "52fc50aca74bfd1adc208cb02844d31c0e1f1615222429ed0a7c8560a8a650fe",
+ "questions": [
+  {
+   "file": "1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala",
+   "line": 94,
+   "exercise": "1.6",
+   "quote": "  io.dmem.req.valid := io.enable && io.access",
+   "prompt": "Why is it written this way and not in a similar way (another operator, width, condition or order)? What would go wrong with the other one?",
+   "answer": "access says that the instruction has an access to make, for as long as\nit is in the stage; enable says that the core lets it act on the port\nin this cycle. A request is on the port only when both hold, because a\ndevice acts on every request it answers.\n\nWith req.valid := io.access alone, a request would go out when it must\nnot: in T1 while reset is held, in T3 for an instruction that an\ninterrupt precedes (a store or a UART read would happen before the\ntrap, and again after the mret), and in T4 again after the request was\naccepted (req_sent), so the device would act twice, a store would be\nwritten twice or a FIFO popped twice, and a second response would come\n(\"a data response without a request\").\n\nWith req.valid := io.enable alone, every instruction would send a\nrequest, also an add or a branch, to the address its ALU computed: a\nread of a device register with a side effect, or a bad address. With ||\nboth mistakes happen. access already excludes a misaligned access, so\nthat one never reaches the port either."
+  },
+  {
+   "file": "4-pipeline/src/main/scala/mycpu/pipeline/CPU.scala",
+   "line": 401,
+   "exercise": "4.5",
+   "quote": "  completes := mem.valid && memory.io.done && (!mm.sys.wfi || wake)",
+   "prompt": "Why is it written this way and not in a similar way (another operator, width, condition or order)? What would go wrong with the other one?",
+   "answer": "completes says that MEM's instruction is over in this cycle, by T3's\nrule: there is an instruction, its access (if any) is answered, and a\nWFI need not wait any longer.\n\nmem.valid: a bubble's bits mean nothing. Without it, a bubble with an\nold load or ecall in its bits could \"complete\", raise a stale exception\nand take a trap, or commit and write a retire record for nothing.\n\nmemory.io.done: it is !access || resp.valid, so it stays low while a\nrequest waits for its response (also after req_sent). Without it, a\nload would commit before its data came, with a wrong value and no\nmemory record; the hazard unit (waits := !completes) and mem_waiting\nalso rely on it.\n\n(!mm.sys.wfi || wake): only a WFI waits for an interrupt; any other\ninstruction ignores it. With wfi && wake, no other instruction would\never complete. It is wake and not irq.valid: a WFI ends on a pending\nenabled interrupt whatever mstatus.MIE is. With irq.valid, irqtrap's\nWFI loop, which runs with MIE clear, would never wake and the core\nwould hang.\n\nThere is no execute.io.done (a division is over before it leaves EX)\nand no !take_interrupt: an interrupt wins through trap and commit, so\ncompletes may be high in the cycle of an interrupt without harm."
+  }
+ ],
+ "answered_at": "2026-12-25T14:45:54+0800"
+}
