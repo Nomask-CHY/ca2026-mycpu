@@ -1,0 +1,35 @@
+{
+ "schema": 2,
+ "student": "NE6141068",
+ "email": "edward062254@gmail.com",
+ "head": "b099fd851c845a21294a0abec6c122650be9fcf3",
+ "base": "2d75a7ce86670564bc55d7348843bf9e58e3e8bc",
+ "upstream": "2fa9cfd9968dbf0dc6e327660d382062180373a6",
+ "files": [
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteChecker.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteMaster.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteSlave.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteXbar.scala",
+  "5-soc/src/main/scala/mycpu/soc/Vga.scala"
+ ],
+ "change_sha256": "1e90b8b3e4958008510f1bd55de39e96e6cfa3fa7903169b315c02b9fb31c8b3",
+ "questions": [
+  {
+   "file": "5-soc/src/main/scala/mycpu/soc/Vga.scala",
+   "line": 187,
+   "exercise": "5.6",
+   "quote": "  hsync        := !(h >= (HVisible + HFront).U && h < (HVisible + HFront + HSync).U)",
+   "prompt": "Give one input for which this line matters and the value it produces then. Which test or program of the task fails if the line is wrong, and how?",
+   "answer": "Input: the scan at h = 656, the first pixel after the 640 visible pixels\nand the 16 of the front porch. The line gives hsync = 0 there, and it\nstays 0 through h = 751 (96 pixels); at h = 655 and at h = 752 it is 1.\nThe pulse is negative, so it is low exactly during the sync pulse and\nhigh elsewhere, also during both porches.\n\nIf the line were wrong, for example with the pulse right after the\nvisible area (h >= 640, no front porch), with <= in place of < (97\npixels), or without the !, the timing would no longer be VESA\n640x480@60. The held-back VgaSpec, which the TAs run, checks the sync\ntiming pixel by pixel and would fail at the first misplaced edge. In\nmy own runs, make check-vga would fail: the harness takes the lines of\na frame from hsync, so a moved or inverted pulse shifts or breaks every\nline of the dumped vgatest and nyancat frames against the golden ones,\nand make check-qr would no longer decode the QR codes."
+  },
+  {
+   "file": "5-soc/src/main/scala/mycpu/soc/Axi4LiteChecker.scala",
+   "line": 87,
+   "exercise": "5.5",
+   "quote": "  val datas_next     = datas + io.axi.w.fire - (b_fire && datas =/= 0.U)",
+   "prompt": "Why is it written this way and not in a similar way (another operator, width, condition or order)? What would go wrong with the other one?",
+   "answer": "It counts W transfers that still wait for their B, so it must change\nonly on transfers. It adds w.fire, not w.valid: a W that waits for\nWREADY for three cycles is still one W, and counting valid would make\ndatas 3 and break rule 5 (\"more than 1 transaction(s) outstanding\") on\na legal write.\n\nIt takes one off on b_fire, not on b.valid. This was the bug: the line\nhad io.axi.b.valid, so a B held with BREADY low took one off in every\ncycle it waited. In AxiCheckerSpec, after one such cycle datas was 0\nwhile BVALID was still high, and rule 4 reported \"BVALID before both\nthe AW and the W transfer of the write\" on a legal write: three tests\nfailed, two of them tests of other rules. A B that waits has not\nanswered its write yet, so its W is still outstanding.\n\nThe guard datas =/= 0.U keeps a B without a W out of the count. The\nassertion above already reports it; without the guard datas would wrap\nto its maximum and rule 5 would report the same fault again in the\nnext cycle, so the first report would not be the only one. The line is\nthe same as the AW counter above it, as both answer the same B.\n\n+ is enough: width has a spare bit, and with the guard the count never\ngoes below 0 or above maxOutstanding + 1 before rule 5 stops the run."
+  }
+ ],
+ "answered_at": "2026-12-26T16:45:31+0800"
+}
